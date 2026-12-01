@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>PORTALLAB // Spatial Testing Facility</title>
+  <style>
+    @font-face {
+      font-family: 'Noto Mono';
+      src: url('./assets/fonts/noto-mono-regular.woff2') format('woff2');
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1e22;
+      color: #eaece8;
+      font-family: 'Noto Mono', 'IBM Plex Mono', 'Consolas', 'Liberation Mono', monospace;
+      user-select: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Industrial desktop landing and loading overlay (DOM restricted to landing/loading/VR entry) */
+    #boot-overlay {
+      position: fixed;
+      inset: 0;
+      background: #1b2024;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 36px 44px;
+      z-index: 20;
+      border: 4px solid #30373e;
+      transition: opacity 0.25s linear;
+    }
+
+    #boot-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .boot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #3a424a;
+      padding-bottom: 18px;
+    }
+
+    .brand-block h1 {
+      font-size: 32px;
+      letter-spacing: 0.16em;
+      font-weight: 700;
+      color: #eaece8;
+    }
+
+    .brand-block .subtitle {
+      margin-top: 6px;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      color: #8c969f;
+      text-transform: uppercase;
+    }
+
+    .sector-tag {
+      text-align: right;
+      font-size: 11px;
+      line-height: 1.6;
+      color: #8c969f;
+      border-left: 3px solid #f2741f;
+      padding-left: 12px;
+    }
+
+    .boot-main {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 32px;
+      max-width: 1040px;
+      width: 100%;
+      margin: auto 0;
+    }
+
+    @media (max-width: 800px) {
+      .boot-main {
+        grid-template-columns: 1fr;
+      }
+      #boot-overlay {
+        padding: 20px;
+      }
+    }
+
+    .panel-box {
+      background: #23292f;
+      border: 2px solid #3c454e;
+      padding: 24px;
+    }
+
+    .panel-label {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: #9ba5ae;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 14px;
+      background: #14181b;
+      border: 1px solid #48525c;
+      margin-bottom: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #0099e5;
+      transition: width 0.12s linear;
+    }
+
+    #loading-status {
+      font-size: 12px;
+      color: #cfd6dc;
+      min-height: 18px;
+      margin-bottom: 20px;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .ind-btn {
+      appearance: none;
+      border: 2px solid #eaece8;
+      background: #1b2024;
+      color: #eaece8;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 13px 22px;
+      cursor: pointer;
+      transition: background 0.15s linear, color 0.15s linear, border-color 0.15s linear;
+    }
+
+    .ind-btn:hover:not(:disabled) {
+      background: #eaece8;
+      color: #1b2024;
+    }
+
+    .ind-btn.primary {
+      border-color: #0099e5;
+      background: #0099e5;
+      color: #111518;
+    }
+
+    .ind-btn.primary:hover:not(:disabled) {
+      background: #33b2f0;
+      border-color: #33b2f0;
+    }
+
+    .ind-btn.vr {
+      border-color: #f2741f;
+      color: #f2741f;
+    }
+
+    .ind-btn.vr:hover:not(:disabled) {
+      background: #f2741f;
+      color: #111518;
+    }
+
+    .ind-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .controls-list {
+      list-style: none;
+      font-size: 12px;
+      line-height: 1.75;
+      color: #c5cdd4;
+    }
+
+    .controls-list li {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid #30373e;
+      padding: 3px 0;
+    }
+
+    .controls-list .key {
+      color: #eaece8;
+      font-weight: 700;
+    }
+
+    .hazard-strip {
+      height: 8px;
+      width: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        #d9a520,
+        #d9a520 12px,
+        #1b2024 12px,
+        #1b2024 24px
+      );
+      margin-top: 16px;
+      opacity: 0.7;
+    }
+
+    .boot-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #7d8790;
+      border-top: 1px solid #30373e;
+      padding-top: 12px;
+    }
+
+    /* Desktop crosshair (hidden during VR or menu) */
+    #desktop-crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+    }
+
+    #desktop-crosshair::before,
+    #desktop-crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(234, 236, 232, 0.85);
+    }
+
+    #desktop-crosshair::before {
+      left: 11px;
+      top: 4px;
+      width: 2px;
+      height: 16px;
+    }
+
+    #desktop-crosshair::after {
+      top: 11px;
+      left: 4px;
+      height: 2px;
+      width: 16px;
+    }
+
+    .portal-pip {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border: 1px solid #eaece8;
+    }
+
+    #pip-blue {
+      left: -8px;
+      top: 9px;
+      border-color: #0099e5;
+    }
+
+    #pip-blue.active {
+      background: #0099e5;
+    }
+
+    #pip-orange {
+      right: -8px;
+      top: 9px;
+      border-color: #f2741f;
+    }
+
+    #pip-orange.active {
+      background: #f2741f;
+    }
+
+    #desktop-vr-bar {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 15;
+      display: none;
+      gap: 8px;
+    }
+
+    #fatal-error {
+      margin-top: 14px;
+      padding: 12px;
+      background: #3a1919;
+      border: 1px solid #d94a4a;
+      color: #ffd4d4;
+      font-size: 12px;
+      display: none;
+      white-space: pre-wrap;
+    }
+  </style>
+
+  <!-- Exact pinned ES module import map from jsDelivr (no build step required) -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/+esm",
+      "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/+esm"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="desktop-crosshair" aria-hidden="true">
+    <div id="pip-blue" class="portal-pip"></div>
+    <div id="pip-orange" class="portal-pip"></div>
+  </div>
+
+  <div id="desktop-vr-bar">
+    <button id="btn-enter-vr-hud" class="ind-btn vr" type="button">ENTER VR</button>
+  </div>
+
+  <div id="boot-overlay">
+    <div class="boot-header">
+      <div class="brand-block">
+        <h1>PORTALLAB</h1>
+        <div class="subtitle">Spatial Manipulation Testing Initiative // Supervisory System: MORROW</div>
+      </div>
+      <div class="sector-tag">
+        <div>FACILITY DEPTH: -420M</div>
+        <div>TARGET: WEBXR 72HZ / DESKTOP</div>
+        <div>STATUS: STANDBY</div>
+      </div>
+    </div>
+
+    <div class="boot-main">
+      <div class="panel-box">
+        <div class="panel-label">
+          <span>SYSTEM INITIALIZATION</span>
+          <span id="loading-pct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <div id="loading-status">Initializing physics engine and facility assets...</div>
+
+        <div class="action-row">
+          <button id="btn-start-desktop" class="ind-btn primary" type="button" disabled>LAUNCH DESKTOP</button>
+          <button id="btn-enter-vr" class="ind-btn vr" type="button" disabled>ENTER VR</button>
+        </div>
+
+        <div id="fatal-error"></div>
+        <div class="hazard-strip"></div>
+      </div>
+
+      <div class="panel-box">
+        <div class="panel-label">
+          <span>CONTROL INTERFACE</span>
+          <span>QUEST / DESKTOP</span>
+        </div>
+        <ul class="controls-list">
+          <li><span>Move</span><span class="key">WASD / Left Stick</span></li>
+          <li><span>Look / Turn</span><span class="key">Mouse / Right Stick</span></li>
+          <li><span>Blue Portal</span><span class="key">LMB / Right Trigger</span></li>
+          <li><span>Orange Portal</span><span class="key">RMB / Left Trigger</span></li>
+          <li><span>Grab / Use</span><span class="key">E / Left Grip</span></li>
+          <li><span>Jump</span><span class="key">Space / A Button</span></li>
+          <li><span>Clear Portals</span><span class="key">R / B or Y Button</span></li>
+          <li><span>Pause / Menu</span><span class="key">ESC / X Button</span></li>
+          <li><span>Debug Tuning</span><span class="key">Backtick (`) / Wrist</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="boot-footer">
+      <span>PORTALLAB // BUILD 1.0</span>
+      <span id="xr-support-note">Checking WebXR availability...</span>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

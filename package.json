@@ -1,0 +1,10 @@
+{
+  "name": "portallab-webxr-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Original browser-based WebXR and desktop portal puzzle adventure",
+  "scripts": {
+    "check": "node tools/validate-project.mjs"
+  }
+}
